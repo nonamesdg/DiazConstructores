@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diaz Constructores · Rutas y combustible</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="3" fill="none" stroke="#fff" stroke-width="3"/><path d="M20 3v34M3 20h34" stroke="#7dd3fc" stroke-width="3"/></svg>
+    <div><h1>Diaz Constructores</h1><small>Aluminio y Vidrio · Optimizador de rutas, combustible y energia</small></div>
+  </div>
+</header>
+<nav class="tabs">
+  <button class="tab active" data-v="fuel">🚚 Combustible y rutas</button>
+  <button class="tab" data-v="energy">⚡ Energía eléctrica</button>
+</nav>
+<main id="viewFuel">
+  <aside>
+    <section class="card">
+      <h2>1. Puntos en el mapa</h2>
+      <div class="btns">
+        <button id="modeA" class="mode active">① Empresa (origen)</button>
+        <button id="modeB" class="mode">② Destino</button>
+      </div>
+      <p class="hint">Elige el botón y toca el mapa. También puedes buscar una dirección.</p>
+      <div class="search"><input id="q" placeholder="Buscar dirección o lugar…"><button id="go">Buscar</button></div>
+      <button id="gps" class="link">📍 Usar mi ubicación como destino</button>
+      <button id="saveBase" class="link">💾 Guardar punto ① como sede de la empresa</button>
+    </section>
+    <section class="card">
+      <h2>2. Parámetros del vehículo</h2>
+      <label>Precio del combustible (Bs/L)<input id="price" type="number" step="0.01" min="0" value="6.96"></label>
+      <label>Rendimiento (km/L)<input id="eff" type="number" step="0.1" min="1" value="8"></label>
+      <label class="chk"><input id="round" type="checkbox" checked> Ida y vuelta</label>
+      <button id="calc" class="primary">Calcular ruta óptima</button>
+    </section>
+    <section class="card" id="out" hidden>
+      <h2>3. Resultados</h2>
+      <div id="cards"></div>
+      <div id="alts"></div>
+      <p class="hint" id="note"></p>
+    </section>
+  </aside>
+  <div id="map"></div>
+</main>
+<section id="viewEnergy" hidden>
+ <div class="egrid">
+  <div class="card">
+   <h2>1. Tarifa ELFEC</h2>
+   <label>Tipo de suministro
+    <select id="cat">
+     <option value="p">Pequeña demanda (hasta 10 kW): precio único por kWh</option>
+     <option value="g">Gran demanda (más de 50 kW): bloques pico / resto / valle</option>
+    </select></label>
+   <div id="tp"><label>Precio por kWh (Bs) <input id="tau" type="number" step="0.01" min="0" value="0.90"></label></div>
+   <div id="tg" hidden>
+    <label>Pico 18:00–23:00 (Bs/kWh)<input id="tp1" type="number" step="0.01" value="1.10"></label>
+    <label>Resto 07:00–18:00 y 23:00–24:00<input id="tp2" type="number" step="0.01" value="0.90"></label>
+    <label>Valle 00:00–07:00<input id="tp3" type="number" step="0.01" value="0.70"></label>
+   </div>
+   <p class="hint">⚠ Precios de <b>ejemplo</b> (supuesto de la tesis). Reemplázalos con los de tu aviso de cobranza ELFEC.</p>
+   <label>Consumo facturado en la boleta (kWh)<input id="fk" type="number" step="0.1" value="9"></label>
+  </div>
+  <div class="card">
+   <h2>2. Medidas de optimización</h2>
+   <label class="chk"><input type="checkbox" id="m1" checked> Recortar tiempos evitables (ingleteadoras −0,15 h, PC −0,25 h, luz −1 h por día)</label>
+   <label class="chk"><input type="checkbox" id="m2" checked> Cargar baterías de herramientas de 00:00 a 07:00 (valle)</label>
+   <label class="chk"><input type="checkbox" id="m3" checked> No encender las dos ingleteadoras a la vez (escalonar)</label>
+   <p class="hint">Las medidas 1 y 2 salen del inventario de la tesis. Aplícalas solo si no afectan producción ni seguridad.</p>
+  </div>
+  <div class="card wide">
+   <h2>3. Equipos y horarios de uso</h2>
+   <div class="scroll"><table id="eqt"></table></div>
+   <p class="hint">Edita cantidades, potencias y horas con tus mediciones reales. «Inicio» es la hora del día en que arranca el equipo (0–23).</p>
+  </div>
+  <div class="card wide" id="eres"></div>
+  <div class="card wide">
+   <h2>4. Cómo cobra ELFEC y qué conviene hacer</h2>
+   <ul class="tips">
+    <li><b>Pequeñas demandas (hasta 10 kW):</b> pagas cargo fijo + energía (kWh). El precio no cambia por hora, así que ahorrar kWh es lo que baja la factura.</li>
+    <li><b>Medianas demandas (10 a 50 kW):</b> se suma un cargo por potencia: se factura la mayor potencia máxima registrada desde noviembre (año eléctrico). Un solo pico alto te cuesta todo el año.</li>
+    <li><b>Grandes demandas (más de 50 kW):</b> energía por bloques (pico 18:00–23:00, resto, valle 00:00–07:00), potencia en punta y penalización si el factor de potencia es menor a 0,85.</li>
+    <li>La potencia se mide en intervalos de 15 minutos: evita arrancar varias máquinas grandes al mismo tiempo.</li>
+    <li>Revisa el campo «Tarifa» de tu aviso de cobranza para confirmar tu categoría real, y concilia los 9 kWh facturados con el inventario antes de dar por válidos los ahorros.</li>
+   </ul>
+   <p class="hint">Fuente: guía de ELFEC para industrias e instalaciones de potencia elevada. Los precios por kWh vigentes no pude confirmarlos: cópialos de tu aviso de cobranza.</p>
+  </div>
+ </div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script>
+<script src="energy.js"></script>
+</body>
+</html>
